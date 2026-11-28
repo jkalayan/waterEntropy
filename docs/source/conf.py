@@ -86,7 +86,7 @@ copyright = f"{copyright_year_string}, {copyright_owners}. All rights reserved"
 # built documents.
 #
 # The full version, including alpha/beta/rc tags.
-release = waterEntropy.__version__
+release = '2.4.0'
 # The short X.Y version.
 version = ".".join(release.split(".")[:2])
 
