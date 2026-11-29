@@ -34,22 +34,6 @@ jobs:
         ]
     secrets:
       AUTO_PR_MERGE: ${{ secrets.AUTO_PR_MERGE }}
-      ZULIP_BOT_EMAIL: ${{ secrets.ZULIP_BOT_EMAIL }}
-      ZULIP_BOT_API_KEY: ${{ secrets.ZULIP_BOT_API_KEY }}
-      ZULIP_SITE: ${{ secrets.ZULIP_SITE }}
-
-  website:
-    name: Website
-    needs: prepare
-    uses: CCPBioSim/.github/.github/workflows/release-website.yaml@f72e64d2dc791ad5ceda145777a3922895d92a5d # 0.17.0
-    permissions:
-      contents: read
-    with:
-      version: ${{ inputs.version }}
-      tag: ${{ needs.prepare.outputs.tag }}
-      dry-run: ${{ inputs.dry-run }}
-    secrets:
-      BUILD_TOKEN: ${{ secrets.BUILD_TOKEN }}
 
   pypi:
     name: PyPI
