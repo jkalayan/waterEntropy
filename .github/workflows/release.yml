@@ -25,7 +25,7 @@ jobs:
     - name: get python
       uses: actions/setup-python@v7
       with:
-        python-version: 3.14.0
+        python-version: 3.14.10
 
     - name: pip latest
       id: latestreleased
@@ -138,7 +138,7 @@ jobs:
     - name: get python
       uses: actions/setup-python@v7
       with:
-        python-version: 3.14.0
+        python-version: 3.14.10
 
     - name: install flit
       run: |
