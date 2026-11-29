@@ -8,65 +8,9 @@ on:
         required: true
         type: string
       dry-run:
-        description: Check and build everything but do not open the version PR, tag, release or publish.
+        description: Check the version, show version file changes and build distributions without releasing or publishing.
         type: boolean
         default: false
-
-  workflow_call:
-    inputs:
-      version:
-        description: Version to release, in X.Y.Z form.
-        required: true
-        type: string
-      version-files:
-        description: >-
-          JSON array of files that hold the version. Each entry has a path, a
-          regular expression pattern matched against each line, and a replace
-          string. {version} and {date} are available in the replace string.
-          Use an empty array when no files hold the version.
-        type: string
-        default: "[]"
-      base-branch:
-        description: Branch that is released.
-        type: string
-        default: main
-      version-command:
-        description: >-
-          Shell commands run after the version files are updated and before the
-          version pull request is opened, for example regenerating files that
-          embed the version. Changed and new files are included in the pull
-          request. Python is set up when this is used.
-        type: string
-        default: ""
-      release-assets-command:
-        description: >-
-          Shell commands run from a checkout of the new tag that build files to
-          attach to the GitHub release. Python is set up when this is used.
-        type: string
-        default: ""
-      release-assets:
-        description: Space-separated paths of the files built by release-assets-command to attach to the GitHub release.
-        type: string
-        default: ""
-      python-version:
-        description: Python version set up for version-command and release-assets-command.
-        type: string
-        default: "3.14"
-      dry-run:
-        description: Run the version check and show the version file changes, then stop before opening a pull request, tagging or releasing.
-        type: boolean
-        default: false
-      timeout-minutes:
-        description: Timeout for each job.
-        type: number
-        default: 45
-    outputs:
-      tag:
-        description: The tag that was created.
-        value: ${{ jobs.tag.outputs.tag }}
-      commit:
-        description: The commit that was tagged.
-        value: ${{ jobs.tag.outputs.commit }}
 
 permissions:
   contents: read
@@ -75,7 +19,7 @@ jobs:
   checks:
     name: Version check
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ inputs.timeout-minutes }}
+    timeout-minutes: 45
     permissions:
       contents: read
 
@@ -84,7 +28,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.base-branch }}
+          ref: main
           fetch-depth: 0
 
       - name: Check version is new and greater than the latest tag
@@ -114,9 +58,8 @@ jobs:
   version:
     name: Version pull request
     needs: checks
-    if: inputs.version-files != '[]'
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ inputs.timeout-minutes }}
+    timeout-minutes: 45
     permissions:
       contents: write
       pull-requests: write
@@ -127,12 +70,17 @@ jobs:
       - name: Checkout  # zizmor: ignore[artipacked]
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.base-branch }}
+          ref: main
 
       - name: Update version files
         env:
           VERSION: ${{ inputs.version }}
-          VERSION_FILES: ${{ inputs.version-files }}
+          VERSION_FILES: >-
+            [
+              {"path": "waterEntropy/__init__.py", "pattern": "^__version__ =.*", "replace": "__version__ = \"{version}\""},
+              {"path": "CITATION.cff", "pattern": "^version:.*", "replace": "version: {version}"},
+              {"path": "CITATION.cff", "pattern": "^date-released:.*", "replace": "date-released: '{date}'"}
+            ]
         run: |
           python3 - <<'PY'
           import datetime
@@ -158,23 +106,30 @@ jobs:
               print(f"Updated {path} ({count} match(es))")
           PY
 
-      - name: Set up Python ${{ inputs.python-version }}
-        if: inputs.version-command != ''
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ inputs.python-version }}
-
-      - name: Run the version command
-        if: inputs.version-command != ''
-        env:
-          VERSION: ${{ inputs.version }}
-          VERSION_COMMAND: ${{ inputs.version-command }}
-        run: eval "${VERSION_COMMAND}"
-
       - name: Show version file changes
         run: |
           git status --short
           git diff
+
+      - name: Set up Python for the dry run
+        if: inputs.dry-run
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install build tools
+        if: inputs.dry-run
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build==1.6.1 twine==7.0.0
+
+      - name: Build distributions
+        if: inputs.dry-run
+        run: python -m build
+
+      - name: Check distributions
+        if: inputs.dry-run
+        run: python -m twine check dist/*
 
       - name: Open version pull request
         id: pr
@@ -189,7 +144,7 @@ jobs:
             Auto-generated by the release workflow.
           committer: version-updater <vu.bot@users.noreply.github.com>
           author: version-updater <vu.bot@users.noreply.github.com>
-          base: ${{ inputs.base-branch }}
+          base: main
           signoff: false
           draft: false
 
@@ -241,9 +196,9 @@ jobs:
       always() &&
       !inputs.dry-run &&
       needs.checks.result == 'success' &&
-      (needs.version.result == 'success' || needs.version.result == 'skipped')
+      needs.version.result == 'success'
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ inputs.timeout-minutes }}
+    timeout-minutes: 45
     permissions:
       contents: write
     outputs:
@@ -254,7 +209,7 @@ jobs:
       - name: Checkout  # zizmor: ignore[artipacked]
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.base-branch }}
+          ref: main
           fetch-depth: 0
 
       - name: Create and push tag
@@ -278,49 +233,27 @@ jobs:
     needs: tag
     if: always() && needs.tag.result == 'success'
     runs-on: ubuntu-26.04
-    timeout-minutes: ${{ inputs.timeout-minutes }}
+    timeout-minutes: 45
     permissions:
       contents: write
 
     steps:
-      - name: Checkout the release tag
-        if: inputs.release-assets-command != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ needs.tag.outputs.tag }}
-
-      - name: Set up Python ${{ inputs.python-version }}
-        if: inputs.release-assets-command != ''
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ inputs.python-version }}
-
-      - name: Build release assets
-        if: inputs.release-assets-command != ''
-        env:
-          VERSION: ${{ inputs.version }}
-          RELEASE_ASSETS_COMMAND: ${{ inputs.release-assets-command }}
-        run: eval "${RELEASE_ASSETS_COMMAND}"
-
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.tag.outputs.tag }}
           VERSION: ${{ inputs.version }}
-          RELEASE_ASSETS: ${{ inputs.release-assets }}
         run: |
-          read -r -a assets <<< "${RELEASE_ASSETS}"
-          gh release create "${TAG}" --verify-tag --title "v${VERSION}" --generate-notes "${assets[@]}"
+          gh release create "${TAG}" --verify-tag --title "v${VERSION}" --generate-notes
 
   pypi:
     name: PyPI
+    needs: [tag, release]
     uses: CCPBioSim/.github/.github/workflows/release-pypi.yaml@f72e64d2dc791ad5ceda145777a3922895d92a5d # 0.17.0
     permissions:
       contents: read
     with:
-      tag: ${{ needs.prepare.outputs.tag || inputs.version }}
-      dry-run: ${{ inputs.dry-run }}
+      tag: ${{ needs.tag.outputs.tag }}
     secrets:
       PYPI_API_TOKEN: ${{ secrets.PYPI_TOKEN }}
