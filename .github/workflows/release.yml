@@ -16,25 +16,6 @@ permissions:
   contents: read
 
 jobs:
-  prepare:
-    name: Prepare
-    uses: CCPBioSim/.github/.github/workflows/release-prepare.yaml@f72e64d2dc791ad5ceda145777a3922895d92a5d # 0.17.0
-    permissions:
-      contents: write
-      pull-requests: write
-    with:
-      version: ${{ inputs.version }}
-      dry-run: ${{ inputs.dry-run }}
-      version-files: >-
-        [
-          {"path": "waterEntropy/__init__.py", "pattern": "^__version__ =.*", "replace": "__version__ = \"{version}\""},
-          {"path": "docs/source/conf.py", "pattern": "^release = .*", "replace": "release = '{version}'"},
-          {"path": "CITATION.cff", "pattern": "^version:.*", "replace": "version: {version}"},
-          {"path": "CITATION.cff", "pattern": "^date-released:.*", "replace": "date-released: '{date}'"}
-        ]
-    secrets:
-      AUTO_PR_MERGE: ${{ secrets.AUTO_PR_MERGE }}
-
   pypi:
     name: PyPI
     needs: prepare
