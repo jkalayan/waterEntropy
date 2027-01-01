@@ -32,7 +32,7 @@ keywords = ["entropy", "macromolecular systems", "MD simulation"]
 requires-python = ">=3.12"
 dependencies = [
     "mdanalysis>=2.11.0,<3.0",
-    "numpy>=2.3.5,<2.6.0",
+    "numpy>=2.3.5,<2.7.0",
     "distributed>=2025.7.0,<2027.1.0",
     "dask>=2025.7.0,<2027.1.0",
     "dask-jobqueue>=0.9.0,<1.0",
